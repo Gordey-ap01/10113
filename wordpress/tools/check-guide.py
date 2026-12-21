@@ -57,6 +57,14 @@ def check_page(url):
         assert parse_qs(urlsplit(link["href"]).query)["s101_guide"] == [slug or "index"], url
     if article:
         assert page.h1.get_text(strip=True) == article["title"], url
+        frames = page.select("article .g101-photo")
+        spec = article["illustrations"]
+        assert len(frames) == len(spec["labels"]) == 2, url
+        for col, frame in enumerate(frames):
+            label = spec["labels"][col]
+            assert label in frame.figcaption.get_text() and frame.img.get("alt"), url
+            assert frame.select_one(f".g101-r{spec['row']}.g101-c{col}"), url
+            assert frame.img["src"] == HOST + f"/wp-content/mu-plugins/s101-guide/pictures/scene-{spec['sheet']:02}.webp", url
         actions = set()
         for link in page.select("#g101-help a[href*='s101_action']"):
             target = urlsplit(link["href"])
@@ -74,6 +82,13 @@ def check_page(url):
         expected = {HOME + k + "/" for k, v in ARTICLES.items() if not slug or v["g"] == slug}
         assert {a["href"] for a in page.select("#topics .g101-card")} == expected, url
     return page.title.get_text(strip=True), page.select_one("meta[name=description]")["content"]
+
+
+def check_picture(file):
+    url = HOST + "/wp-content/mu-plugins/s101-guide/pictures/" + file.name
+    response = requests.get(url, timeout=30, allow_redirects=False)
+    assert response.status_code == 200 and response.headers["Content-Type"].startswith("image/webp"), url
+    assert response.content == file.read_bytes(), url
 
 
 def check_catalog(path):
@@ -96,6 +111,11 @@ def main():
         assert len({title for title, _ in results}) == len(pages)
         assert len({description for _, description in results}) == len(pages)
         print(f"OK: {len(pages)} pages, {len(GROUPS)} groups, {len(ARTICLES)} articles", flush=True)
+        files = sorted((SOURCE / "pictures").glob("scene-*.webp"))
+        cells = {(v["illustrations"]["sheet"],v["illustrations"]["row"]) for v in ARTICLES.values()}
+        assert len(cells) == len(ARTICLES) == 3 * len(files)
+        list(pool.map(check_picture, files))
+        print(f"OK: {len(files)} WebP atlases, {len(cells)*2} illustrations + captions")
         list(pool.map(check_catalog, sorted(catalog)))
         print(f"OK: {len(catalog)} catalog pages, {sum('path' in a for a in ARTICLES.values())} service links")
 

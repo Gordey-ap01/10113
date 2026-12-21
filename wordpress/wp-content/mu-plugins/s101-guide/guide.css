@@ -68,3 +68,14 @@ body.g101{padding-top:89px}
 
 .g101-fast{display:none}#g101-help{scroll-margin-top:100px}
 @media(max-width:760px){.g101-fast{display:flex;flex-wrap:wrap;gap:12px 18px;font-size:14px;line-height:1.35;margin:-5px 0 20px}}
+/* Each original atlas has two independent views per topic. */
+.g101-photo{margin:0 0 24px;overflow:hidden;border:1px solid #d5e5f1;background:#eff8ff;border-radius:20px}
+.g101-frame{position:relative;overflow:hidden;background:#e8f4fc;aspect-ratio:1.55}
+.g101 #app .g101-frame img{display:block;position:absolute;max-width:none;width:214%;height:auto;left:-3.5%;top:-5.28%;border-radius:0}
+.g101 #app .g101-frame.g101-c1 img{left:-110.5%}
+.g101 #app .g101-frame.g101-r1 img{top:-115.85%}
+.g101 #app .g101-frame.g101-r2 img{top:-226.42%}
+.g101-photo figcaption{font-size:16px;line-height:1.55;color:#1c3750;padding:16px 21px 19px}
+.g101-photo figcaption strong{display:block;font-size:13px;letter-spacing:.045em;font-weight:800;text-transform:uppercase;color:#0369a1;margin-bottom:5px}
+.g101 #app .g101-generated{font-size:13px;line-height:1.5;color:#516278;margin:0 0 18px}
+@media(max-width:760px){.g101-photo{border-radius:14px}.g101-photo figcaption{padding:12px 14px 14px;font-size:15px}.g101-photo figcaption strong{font-size:12px}}

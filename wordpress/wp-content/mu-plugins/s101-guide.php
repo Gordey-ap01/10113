@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Сервис 101 · Справочник по ремонту
  * Author: Gordey_ap01
- * Version: 1.0.3
+ * Version: 1.1.0
  * Description: Темы, связанные услуги и переходы к штатным формам темы Service101.
  */
 declare(strict_types=1);

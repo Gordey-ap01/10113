@@ -11,6 +11,29 @@ $steps=match($article['kind']??''){
     'Оснащение'=>['Что нужно для работы','Как это используют','Как проверяют результат'],
     default=>['Что можно проверить','Что сделает мастер','Что уточнить при выдаче']
 };
+function illustration(array $item, int $side): void {
+    $data=$item['illustrations']??null;
+    if(!$data)return;
+    $sheet=(int)$data['sheet'];
+    $row=(int)$data['row'];
+    $file=sprintf('pictures/scene-%02d.webp',$sheet);
+    if(!is_file(__DIR__.'/'.$file))return;
+    $label=$data['labels'][$side];
+    $headings=match($item['kind']){
+        'Оснащение'=>['Оборудование','В работе'],
+        'Ремонт'=>['Перед ремонтом','В мастерской'],
+        default=>['Как это выглядит','На что обратить внимание']
+    };
+    $url=plugin_dir_url(__FILE__).$file;
+    ?>
+    <figure class="g101-photo">
+      <div class="g101-frame g101-s<?=$sheet?> g101-r<?=$row?> g101-c<?=$side?>">
+       <img width="1254" height="1254" src="<?=esc_url($url)?>" decoding="async" loading="<?=$side?'lazy':'eager'?>" alt="<?=esc_attr($headings[$side].' · '.$item['title'])?>">
+      </div>
+      <figcaption><strong><?=esc_html($headings[$side])?></strong><?=esc_html($label)?></figcaption>
+    </figure>
+    <?php
+}
 function card(array $item): void { ?>
  <a class="g101-card" data-key="<?=esc_attr($item['id'])?>" href="<?=esc_url(url($item['id']))?>" data-kind="<?=esc_attr($item['kind'])?>">
     <span><?=esc_html($item['title'])?></span>
@@ -87,9 +110,14 @@ echo preg_replace('~<(?:meta\s+name=["\']description["\']|link\s+rel=["\']canoni
 <p class="g101-over"><?=esc_html($article['kind'].' / '.GROUPS[$group])?></p>
 <h1><?=esc_html($heading)?></h1><p class="g101-lede"><?=esc_html($desc)?></p>
 <nav class="g101-fast" aria-label="Быстрые действия"><?php if(isset($article['path'])):?><a href="<?=esc_url(target($article,'service'))?>">Открыть услугу →</a><?php endif;?><a href="<?=esc_url(target($article,'ask'))?>">Спросить у мастера</a><a href="#g101-help">Запись и выезд ↓</a></nav>
-<?php foreach($article['body'] as $i=>$text):?>
+<?php $urgent=in_array($slug,['water','swelling'],true);
+if(!$urgent)illustration($article,0);
+foreach($article['body'] as $i=>$text):?>
 <section class="g101-step"><span aria-hidden="true"><?=sprintf('%02d',$i+1)?></span><div><h2><?=esc_html($steps[$i])?></h2><p><?=esc_html($text)?></p></div></section>
-<?php endforeach;?>
+<?php if($i===0&&$urgent)illustration($article,0);
+if($i===1)illustration($article,1);
+endforeach;?>
+<p class="g101-generated">Иллюстрации для справочника созданы с помощью ИИ. Детали вашей модели могут выглядеть иначе.</p>
 <?php if($article['sources']):?><div class="g101-cite">Материалы производителя
 <?php foreach($article['sources'] as [$label,$href]):?><a href="<?=esc_url($href)?>" rel="noopener noreferrer"><?=esc_html($label)?> ↗</a><?php endforeach;?></div><?php endif;?>
 </article>
