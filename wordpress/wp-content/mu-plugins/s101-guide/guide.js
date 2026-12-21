@@ -117,7 +117,33 @@
         }
       }
     }
-    point.scrollIntoView({block:'center',behavior:'instant'});
+    const focusPrice = () => point.scrollIntoView({block:'center',behavior:'instant'});
+    if (action !== 'service') {focusPrice(); return;}
+
+    // Prevent the theme's first-frame device tab alignment from starting
+    // a competing smooth page scroll. Restore the normal behavior immediately.
+    const root = document.documentElement;
+    const previous = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    const initial = location.href;
+    const cancel = new AbortController();
+    const options = {signal:cancel.signal, once:true, passive:true};
+    ['pointerdown','wheel','keydown','touchstart'].forEach(event =>
+      window.addEventListener(event,() => cancel.abort(),options));
+    const settle = () => {
+      if (cancel.signal.aborted || initial !== location.href) return;
+      focusPrice();
+    };
+    requestAnimationFrame(() => {
+      root.style.scrollBehavior = previous;
+      settle();
+    });
+    const afterLoad = () => requestAnimationFrame(() => {
+      settle();
+      cancel.abort();
+    });
+    if (document.readyState === 'complete') afterLoad();
+    else window.addEventListener('load',afterLoad,options);
   }
   function start() {navigation();search();reach();}
   if(document.readyState==='complete')start();

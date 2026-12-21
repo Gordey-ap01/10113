@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Сервис 101 · Справочник по ремонту
  * Author: Gordey_ap01
- * Version: 1.1.0
+ * Version: 2.0.0
  * Description: Темы, связанные услуги и переходы к штатным формам темы Service101.
  */
 declare(strict_types=1);
@@ -16,10 +16,9 @@ const TYPES = ['telefony'=>'Смартфон или планшет','noutbuki'=>
 const CITY = 'Комсомольск-на-Амуре';
 const ROOT = '/spravochnik/';
 
-function topics(): array {
-    static $data;
-    return $data ??= json_decode(file_get_contents(__DIR__.'/s101-guide/topics.json'),true,16,JSON_THROW_ON_ERROR);
-}
+require_once __DIR__.'/s101-guide/articles.php';
+if(function_exists('is_admin') && is_admin())require_once __DIR__.'/s101-guide/editor.php';
+
 function url(string $slug=''): string {
     return home_url(ROOT.($slug!==''?$slug.'/':''));
 }
@@ -88,10 +87,16 @@ function route(): void {
     if(!str_starts_with($path,$prefix))return;
     $slug=substr($path,strlen($prefix));
     $all=topics();
+    header('X-Service101-Guide: '.(ready()?'wordpress':'seed'));
     if($slug==='sitemap.xml'){map_xml($all);exit;}
     if(!preg_match('~^(?:[a-z0-9-]+/?)?$~D',$slug))return;
     $slug=rtrim($slug,'/');
-    $article=$all[$slug]??null;
+    $article=$slug===''?preview_article():null;
+    if($article){
+        $slug=$article['id'];
+    }else{
+        $article=$all[$slug]??null;
+    }
     if($slug!==''&&!$article&&!isset(GROUPS[$slug]))return;
     if(!str_ends_with($path,'/')){wp_safe_redirect(url($slug),301);exit;}
     global $wp_query;
@@ -104,6 +109,9 @@ function route(): void {
     $heading=$article['title']??($group===''?'Справочник по ремонту':GROUPS[$group]);
     $title=$heading.($article?'':' · '.($group?'Справочник · ':'').'Комсомольск-на-Амуре').' | Сервис 101';
     $desc=$article['intro']??($group?GROUPS[$group].'. ':'').'Как распознать неисправность, что проверить до ремонта и когда обратиться к мастеру. Услуги и запись в два филиала Сервиса 101 в Комсомольске-на-Амуре.';
+    if(!empty($article['seo_title']))$title=$article['seo_title'];
+    if(!empty($article['seo_desc']))$desc=$article['seo_desc'];
+    $hero=image_url((int)($article['cover']??0))?:photo($group);
     $canonical=url($slug);
     $crumbs=['Главная'=>home_url('/'),'Справочник'=>url()];
     if($group!=='')$crumbs[GROUPS[$group]]=url($group);
@@ -113,10 +121,10 @@ function route(): void {
     $org=['@type'=>'Organization','@id'=>home_url('/#service101'),'name'=>'Сервис 101','url'=>home_url('/'),
           'telephone'=>'+79940760101','areaServed'=>['@type'=>'City','name'=>CITY]];
     $node=['@type'=>$article?'Article':'CollectionPage','name'=>$heading,'url'=>$canonical,
-         'inLanguage'=>'ru-RU','description'=>$desc,'image'=>photo($group),'publisher'=>['@id'=>$org['@id']]];
+         'inLanguage'=>'ru-RU','description'=>$desc,'image'=>$hero,'publisher'=>['@id'=>$org['@id']]];
     if($article){
         $node+=['headline'=>$heading,'mainEntityOfPage'=>$canonical,'articleSection'=>GROUPS[$group],
-           'author'=>['@type'=>'Person','name'=>'Gordey_ap01'],'articleBody'=>implode("\n",array_merge([$desc],$article['body']))];
+           'author'=>['@type'=>'Person','name'=>'Gordey_ap01'],'articleBody'=>implode("\n",array_merge([$article['intro']],$article['body']))];
     }else{
         $links=[];
         foreach($items as $r)$links[]=['@type'=>'ListItem','position'=>count($links)+1,'url'=>url($r['id']),'name'=>$r['title']];

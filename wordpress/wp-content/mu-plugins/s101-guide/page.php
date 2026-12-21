@@ -5,32 +5,26 @@ defined('ABSPATH') || exit;
 $context=$article??section($group);
 $contacts=target($context,'ask');
 $date='Ежедневно с 10:00 до 19:00';
-$hero=photo($group);
-$steps=match($article['kind']??''){
-    'Ремонт'=>['Перед ремонтом','Как проходит работа','Что проверить при выдаче'],
-    'Оснащение'=>['Что нужно для работы','Как это используют','Как проверяют результат'],
-    default=>['Что можно проверить','Что сделает мастер','Что уточнить при выдаче']
-};
-function illustration(array $item, int $side): void {
-    $data=$item['illustrations']??null;
-    if(!$data)return;
-    $sheet=(int)$data['sheet'];
-    $row=(int)$data['row'];
-    $file=sprintf('pictures/scene-%02d.webp',$sheet);
-    if(!is_file(__DIR__.'/'.$file))return;
-    $label=$data['labels'][$side];
-    $headings=match($item['kind']){
-        'Оснащение'=>['Оборудование','В работе'],
-        'Ремонт'=>['Перед ремонтом','В мастерской'],
-        default=>['Как это выглядит','На что обратить внимание']
-    };
-    $url=plugin_dir_url(__FILE__).$file;
+function illustration(array $block,string $title): void {
+    $media=image_url((int)($block['media']??0));
+    $number=(int)($block['scene']??0);
+    $alt=($block['alt']??'')?:($block['title']!==''?$block['title'].' · ':'').$title;
+    $align=$block['align']??'center';
+    $width=(int)($block['width']??100);
+    $style=$width<100?'width:'.$width.'%;margin-left:'.($align==='left'?'0':'auto').';margin-right:'.($align==='right'?'0':'auto'):'';
+    if(!$media && !$number)return;
     ?>
-    <figure class="g101-photo">
-      <div class="g101-frame g101-s<?=$sheet?> g101-r<?=$row?> g101-c<?=$side?>">
-       <img width="1254" height="1254" src="<?=esc_url($url)?>" decoding="async" loading="<?=$side?'lazy':'eager'?>" alt="<?=esc_attr($headings[$side].' · '.$item['title'])?>">
+    <figure class="g101-photo"<?=$style?' style="'.esc_attr($style).'"':''?>>
+      <?php if($media):?>
+      <div class="g101-frame">
+       <img src="<?=esc_url($media)?>" decoding="async" loading="lazy" alt="<?=esc_attr($alt)?>" style="position:static;width:100%;height:100%;object-fit:cover;object-position:<?=esc_attr($block['focus']??'center')?>">
       </div>
-      <figcaption><strong><?=esc_html($headings[$side])?></strong><?=esc_html($label)?></figcaption>
+      <?php else:[$sheet,$row,$side,$url]=scene($number);?>
+      <div class="g101-frame g101-s<?=$sheet?> g101-r<?=$row?> g101-c<?=$side?>">
+       <img width="1254" height="1254" src="<?=esc_url($url)?>" decoding="async" loading="<?=$side?'lazy':'eager'?>" alt="<?=esc_attr($alt)?>">
+      </div>
+      <?php endif;?>
+      <?php if($block['title']!==''||$block['text']!==''):?><figcaption><?php if($block['title']!==''):?><strong><?=esc_html($block['title'])?></strong><?php endif;?><?=esc_html($block['text'])?></figcaption><?php endif;?>
     </figure>
     <?php
 }
@@ -75,7 +69,7 @@ echo preg_replace('~<(?:meta\s+name=["\']description["\']|link\s+rel=["\']canoni
  <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
  <input id="g101-q" type="search" name="q" maxlength="100" aria-label="Поиск по справочнику" placeholder="Например, не заряжается">
  <button class="btn btn-primary" type="submit">Найти</button></form>
- <div class="g101-quick"><?php foreach(($group?array_slice(array_keys($items),0,2):['water','laptop-black','drift']) as $key):?>
+ <div class="g101-quick"><?php foreach(($group?array_slice(array_keys($items),0,2):['water','laptop-black','drift']) as $key):if(!isset($all[$key]))continue;?>
  <a href="<?=esc_url(url($key))?>"><?=esc_html($group?$all[$key]['title']:['water'=>'Телефон намок','laptop-black'=>'Чёрный экран','drift'=>'Дрифт стика'][$key])?></a>
  <?php endforeach;?></div>
  </div>
@@ -108,21 +102,18 @@ echo preg_replace('~<(?:meta\s+name=["\']description["\']|link\s+rel=["\']canoni
 <div class="g101-reading">
 <article>
 <p class="g101-over"><?=esc_html($article['kind'].' / '.GROUPS[$group])?></p>
-<h1><?=esc_html($heading)?></h1><p class="g101-lede"><?=esc_html($desc)?></p>
+<h1><?=esc_html($heading)?></h1><p class="g101-lede"><?=esc_html($article['intro'])?></p>
 <nav class="g101-fast" aria-label="Быстрые действия"><?php if(isset($article['path'])):?><a href="<?=esc_url(target($article,'service'))?>">Открыть услугу →</a><?php endif;?><a href="<?=esc_url(target($article,'ask'))?>">Спросить у мастера</a><a href="#g101-help">Запись и выезд ↓</a></nav>
-<?php $urgent=in_array($slug,['water','swelling'],true);
-if(!$urgent)illustration($article,0);
-foreach($article['body'] as $i=>$text):?>
-<section class="g101-step"><span aria-hidden="true"><?=sprintf('%02d',$i+1)?></span><div><h2><?=esc_html($steps[$i])?></h2><p><?=esc_html($text)?></p></div></section>
-<?php if($i===0&&$urgent)illustration($article,0);
-if($i===1)illustration($article,1);
-endforeach;?>
-<p class="g101-generated">Иллюстрации для справочника созданы с помощью ИИ. Детали вашей модели могут выглядеть иначе.</p>
+<?php $step=0;foreach($article['blocks'] as $block):
+if($block['type']==='photo'){illustration($block,$heading);continue;}?>
+<section class="g101-step"><span aria-hidden="true"><?=sprintf('%02d',++$step)?></span><div><?php if($block['title']!==''):?><h2><?=esc_html($block['title'])?></h2><?php endif;foreach(preg_split('/\\R\\s*\\R/u',$block['text']) as $text):?><p><?=nl2br(esc_html($text),false)?></p><?php endforeach;?></div></section>
+<?php endforeach;?>
+<?php if(!empty($article['notice'])):?><p class="g101-generated"><?=esc_html($article['notice'])?></p><?php endif;?>
 <?php if($article['sources']):?><div class="g101-cite">Материалы производителя
 <?php foreach($article['sources'] as [$label,$href]):?><a href="<?=esc_url($href)?>" rel="noopener noreferrer"><?=esc_html($label)?> ↗</a><?php endforeach;?></div><?php endif;?>
 </article>
 <aside id="g101-help" aria-label="Помощь мастера">
- <img src="<?=esc_url($hero)?>" alt="<?=esc_attr(GROUPS[$group])?>">
+ <img src="<?=esc_url($hero)?>" alt="<?=esc_attr(($article['cover_alt']??'')?:GROUPS[$group])?>"<?=!empty($article['cover'])?' style="object-position:'.esc_attr($article['cover_focus']).'"':''?>>
  <div>
  <?php if(isset($article['path'])):?>
  <p class="g101-over">Услуга в каталоге</p>

@@ -1,4 +1,4 @@
-"""Gordey_ap01 · Сервис 101. Read-only checks on wp-stage. Requires requests + beautifulsoup4."""
+"""Gordey_ap01 · Сервис 101. Initial WordPress migration checks, before editorial changes."""
 import json
 import os
 import threading
@@ -28,6 +28,8 @@ def fetch(url):
         SESSION.client.mount("https://", requests.adapters.HTTPAdapter(max_retries=2))
     response = SESSION.client.get(url, timeout=30, allow_redirects=False)
     assert response.status_code == 200, (url, response.status_code)
+    if url.startswith(HOME):
+        assert response.headers.get("X-Service101-Guide") == "wordpress", (url, "seed fallback")
     if not url.startswith(HOST + "/wp-content/mu-plugins/s101-guide/"):
         assert "noindex" in response.headers.get("X-Robots-Tag", "").lower(), url
     return response.content.decode("utf-8-sig")
@@ -38,10 +40,11 @@ def check_page(url):
     slug = url[len(HOME):].strip("/")
     article = ARTICLES.get(slug)
     if url == HOME:
-        for name in ("guide.css", "nav.css", "guide.js"):
+        for name in ("guide.css", "nav.css", "guide.js", "editor.css", "editor.js"):
             local = (SOURCE / name).read_text(encoding="utf-8")
             path = HOST + "/wp-content/mu-plugins/s101-guide/" + name
             assert fetch(path).replace("\r\n", "\n") == local, path
+    assert not page.select('link[href*="/s101-guide/editor.css"],script[src*="/s101-guide/editor.js"]'), url
     assert len(page.select("h1")) == 1, url
     assert len(page.select("title")) == len(page.select("meta[name=description]")) == 1, url
     assert [a["href"] for a in page.select('link[rel=canonical]')] == [url], url
@@ -57,6 +60,13 @@ def check_page(url):
         assert parse_qs(urlsplit(link["href"]).query)["s101_guide"] == [slug or "index"], url
     if article:
         assert page.h1.get_text(strip=True) == article["title"], url
+        assert page.select_one(".g101-lede").get_text() == article["intro"], url
+        assert [p.get_text() for p in page.select(".g101-step p")] == article["body"], url
+        order = [el["class"][0] for el in page.select("article > .g101-step, article > .g101-photo")]
+        expected = ["g101-photo", "g101-step", "g101-step", "g101-photo", "g101-step"]
+        if slug in {"water", "swelling"}:
+            expected[0], expected[1] = expected[1], expected[0]
+        assert order == expected, url
         frames = page.select("article .g101-photo")
         spec = article["illustrations"]
         assert len(frames) == len(spec["labels"]) == 2, url
